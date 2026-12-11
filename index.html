@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ذكّرني</title>
+<meta name="claude:search" content="تطبيق تذكير بالأذكار: ينبّه كل عدة دقائق بصوت هادئ ورسالة «ردد معي سبحان الله» أثناء استخدام الهاتف فقط، بدون إعلانات. أشبه بتطبيقات التسبيح والأذكار.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b3d2e">
+<link rel="manifest" href="manifest.json">
+<style>
+:root{--bg:#0b3d2e;--card:#11523e;--tx:#ecfdf5;--mu:#a7d7c5;--ac:#fde68a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--tx);font-family:system-ui,"Segoe UI",Tahoma,sans-serif;padding:calc(env(safe-area-inset-top,0px) + 20px) 18px calc(env(safe-area-inset-bottom,0px) + 24px)}
+h1{margin:0 0 4px;font-size:26px}
+p.s{margin:0 0 20px;color:var(--mu)}
+.card{background:var(--card);border-radius:18px;padding:16px;margin-bottom:14px}
+#tog{width:100%;border:0;border-radius:16px;padding:18px;font:inherit;font-size:20px;font-weight:700;background:var(--ac);color:#3b2f00}
+#tog.on{background:#dc2626;color:#fff}
+#st{text-align:center;margin-top:10px;color:var(--mu);min-height:22px}
+.row{display:flex;gap:8px;margin-top:8px}
+.row button{flex:1;border:1px solid #2f7a62;background:transparent;color:var(--tx);border-radius:12px;padding:10px 0;font:inherit}
+.row button.on{background:var(--ac);color:#3b2f00;border-color:var(--ac);font-weight:700}
+.t{font-weight:700;margin-bottom:6px}
+ol{margin:0;padding-inline-start:22px;line-height:2}
+.test{width:100%;margin-top:10px;border:1px solid #2f7a62;background:transparent;color:var(--tx);border-radius:12px;padding:10px;font:inherit}
+.note{font-size:13px;color:var(--mu);line-height:1.8}
+</style>
+</head>
+<body>
+<h1>ذكّرني 🌿</h1>
+<p class="s">تنبيه هادئ أثناء استخدامك للهاتف</p>
+
+<button id="tog">تشغيل التذكير</button>
+<div id="st"></div>
+
+<div class="card" style="margin-top:18px">
+  <div class="t">كل كم دقيقة؟</div>
+  <div class="row" id="mins">
+    <button data-m="5">5</button><button data-m="10" class="on">10</button>
+    <button data-m="15">15</button><button data-m="30">30</button>
+  </div>
+  <button class="test" id="test">🔔 جرّب التنبيه الآن</button>
+</div>
+
+<div class="card">
+  <div class="t">الأذكار (بالتناوب)</div>
+  <ol>
+    <li>سبحان الله</li>
+    <li>لا إله إلا الله</li>
+    <li>سبحان الله وبحمده</li>
+    <li>لا حول ولا قوة إلا بالله</li>
+    <li>الحمد لله كثيراً</li>
+    <li>سبحان الله وبحمده سبحان الله العظيم</li>
+  </ol>
+</div>
+
+<div class="card note">
+  • التنبيه يصل فقط عندما تكون شاشة الهاتف مفتوحة.<br>
+  • لضمان عمله دائماً: من إعدادات الهاتف اجعل البطارية للتطبيق «بدون قيود».<br>
+  • الصوت من قناة «الأذكار» في إعدادات الإشعارات، ويمكنك تغييره من هناك.
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const Z=window.Capacitor&&(Capacitor.registerPlugin?Capacitor.registerPlugin('Zikr'):Capacitor.Plugins.Zikr);
+let on=false,mins=10;
+
+function paint(){
+  $('tog').textContent=on?'إيقاف التذكير':'تشغيل التذكير';
+  $('tog').classList.toggle('on',on);
+  $('st').textContent=on?('يعمل: تنبيه كل '+mins+' دقائق ✔'):'متوقف';
+  document.querySelectorAll('#mins button').forEach(b=>b.classList.toggle('on',+b.dataset.m===mins));
+}
+async function load(){
+  if(!Z){$('st').textContent='يعمل داخل تطبيق أندرويد فقط';return}
+  try{const s=await Z.status();on=s.enabled;mins=s.minutes}catch(e){}
+  paint()}
+$('tog').onclick=async()=>{
+  if(!Z)return;
+  try{on?await Z.stop():await Z.start({minutes:mins});on=!on}catch(e){$('st').textContent='حدث خطأ'}
+  paint()};
+document.querySelectorAll('#mins button').forEach(b=>b.onclick=async()=>{
+  mins=+b.dataset.m;
+  if(on&&Z)await Z.start({minutes:mins});
+  paint()});
+$('test').onclick=()=>{if(Z)Z.test().catch(()=>{})};
+load();
+</script>
+</body>
+</html>

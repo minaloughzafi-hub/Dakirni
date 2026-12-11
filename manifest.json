@@ -1,0 +1,11 @@
+{
+  "name": "ذكّرني",
+  "short_name": "ذكّرني",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#0b3d2e",
+  "theme_color": "#0b3d2e",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}
