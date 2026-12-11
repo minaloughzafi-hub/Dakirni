@@ -21,7 +21,7 @@ import androidx.core.app.NotificationCompat;
 public class ZikrService extends Service {
     static final String PREFS = "zikr";
     static final String CH_SVC = "zikr_service";
-    static final String CH_MSG = "zikr_msg_v1";
+    static final String CH_MSG = "zikr_msg_v2";
 
     static final String[] AZKAR = {
         "سبحان الله",
@@ -56,10 +56,11 @@ public class ZikrService extends Service {
     static void createChannels(Context c) {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager nm = c.getSystemService(NotificationManager.class);
+        nm.deleteNotificationChannel("zikr_msg_v1");
         nm.createNotificationChannel(
                 new NotificationChannel(CH_SVC, "خدمة التذكير", NotificationManager.IMPORTANCE_MIN));
         NotificationChannel msg =
-                new NotificationChannel(CH_MSG, "الأذكار", NotificationManager.IMPORTANCE_DEFAULT);
+                new NotificationChannel(CH_MSG, "الأذكار", NotificationManager.IMPORTANCE_HIGH);
         msg.setSound(soundUri(c), new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -85,6 +86,7 @@ public class ZikrService extends Service {
                 .setSound(soundUri(c))
                 .setAutoCancel(true)
                 .setContentIntent(pi)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setTimeoutAfter(9 * 60_000L)
                 .build();
