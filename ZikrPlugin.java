@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -14,7 +15,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class ZikrPlugin extends Plugin {
 
     private SharedPreferences prefs() {
-        return getContext().getSharedPreferences(ZikrService.PREFS, Context.MODE_PRIVATE);
+        return ZikrService.prefs(getContext());
     }
 
     @PluginMethod
@@ -41,8 +42,31 @@ public class ZikrPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setConfig(PluginCall call) {
+        SharedPreferences.Editor e = prefs().edit();
+        JSArray list = call.getArray("azkar");
+        if (list != null && list.length() > 0) e.putString("azkar", list.toString());
+        e.putBoolean("quietEnabled", Boolean.TRUE.equals(call.getBoolean("quietEnabled", false)));
+        e.putInt("quietFrom", call.getInt("quietFrom", 23 * 60));
+        e.putInt("quietTo", call.getInt("quietTo", 5 * 60));
+        e.apply();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void stats(PluginCall call) {
+        SharedPreferences p = prefs();
+        String t = ZikrService.today();
+        JSObject r = new JSObject();
+        r.put("shown", p.getInt("shown_" + t, 0));
+        r.put("done", p.getInt("done_" + t, 0));
+        r.put("total", p.getInt("done_total", 0));
+        call.resolve(r);
+    }
+
+    @PluginMethod
     public void test(PluginCall call) {
-        ZikrService.postZikr(getContext());
+        ZikrService.postZikr(getContext(), false);
         call.resolve();
     }
 }

@@ -12,7 +12,7 @@ if (!fs.existsSync('android')) cp.execSync('npx cap add android', { stdio: 'inhe
 // ملفات Java
 const javaDir = 'android/app/src/main/java/com/zikr/reminder';
 fs.mkdirSync(javaDir, { recursive: true });
-for (const f of ['MainActivity.java', 'ZikrService.java', 'ZikrPlugin.java', 'BootReceiver.java']) {
+for (const f of ['MainActivity.java', 'ZikrService.java', 'ZikrPlugin.java', 'BootReceiver.java', 'DoneReceiver.java']) {
   fs.copyFileSync(f, path.join(javaDir, f));
 }
 
@@ -47,6 +47,7 @@ if (!xml.includes('ZikrService')) {
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <receiver android:name="com.zikr.reminder.DoneReceiver" android:exported="false" />
     </application>`);
 }
 if (!xml.includes('supportsRtl')) xml = xml.replace('<application', '<application android:supportsRtl="true"');

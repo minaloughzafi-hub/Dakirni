@@ -17,19 +17,26 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 import androidx.core.app.NotificationCompat;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Locale;
+import org.json.JSONArray;
 
 public class ZikrService extends Service {
     static final String PREFS = "zikr";
     static final String CH_SVC = "zikr_service";
     static final String CH_MSG = "zikr_msg_v2";
 
-    static final String[] AZKAR = {
+    static final String[] DEFAULTS = {
         "سبحان الله",
         "لا إله إلا الله",
         "سبحان الله وبحمده",
         "لا حول ولا قوة إلا بالله",
         "الحمد لله كثيراً",
-        "سبحان الله وبحمده سبحان الله العظيم"
+        "سبحان الله وبحمده سبحان الله العظيم",
+        "أستغفر الله",
+        "اللهم صل على محمد وعلى آل محمد"
     };
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -37,16 +44,56 @@ public class ZikrService extends Service {
         @Override
         public void run() {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-            // التنبيه فقط إذا كانت الشاشة مفتوحة (الهاتف قيد الاستخدام)
-            if (pm != null && pm.isInteractive()) {
-                postZikr(ZikrService.this);
+            // التنبيه فقط إذا كانت الشاشة مفتوحة وليس وقت الصمت
+            if (pm != null && pm.isInteractive() && !inQuietHours(ZikrService.this)) {
+                postZikr(ZikrService.this, true);
             }
             handler.postDelayed(this, minutes(ZikrService.this) * 60_000L);
         }
     };
 
+    static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
     static int minutes(Context c) {
-        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("minutes", 10);
+        return prefs(c).getInt("minutes", 10);
+    }
+
+    static String today() {
+        return new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date());
+    }
+
+    static void addDone(Context c) {
+        SharedPreferences p = prefs(c);
+        String k = "done_" + today();
+        p.edit().putInt(k, p.getInt(k, 0) + 1)
+                .putInt("done_total", p.getInt("done_total", 0) + 1).apply();
+    }
+
+    static boolean inQuietHours(Context c) {
+        SharedPreferences p = prefs(c);
+        if (!p.getBoolean("quietEnabled", false)) return false;
+        int from = p.getInt("quietFrom", 23 * 60), to = p.getInt("quietTo", 5 * 60);
+        if (from == to) return false;
+        Calendar now = Calendar.getInstance();
+        int m = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        return from < to ? (m >= from && m < to) : (m >= from || m < to);
+    }
+
+    static String[] azkar(Context c) {
+        String j = prefs(c).getString("azkar", null);
+        if (j != null) {
+            try {
+                JSONArray a = new JSONArray(j);
+                if (a.length() > 0) {
+                    String[] r = new String[a.length()];
+                    for (int i = 0; i < r.length; i++) r[i] = a.getString(i);
+                    return r;
+                }
+            } catch (Exception ignored) { }
+        }
+        return DEFAULTS;
     }
 
     static Uri soundUri(Context c) {
@@ -69,15 +116,25 @@ public class ZikrService extends Service {
         nm.createNotificationChannel(msg);
     }
 
-    static void postZikr(Context c) {
+    static void postZikr(Context c, boolean count) {
         createChannels(c);
-        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        int i = p.getInt("idx", 0) % AZKAR.length;
-        p.edit().putInt("idx", (i + 1) % AZKAR.length).apply();
-        String text = "ردد معي " + AZKAR[i];
+        SharedPreferences p = prefs(c);
+        String[] list = azkar(c);
+        int i = p.getInt("idx", 0) % list.length;
+        SharedPreferences.Editor e = p.edit().putInt("idx", (i + 1) % list.length);
+        if (count) {
+            String k = "shown_" + today();
+            e.putInt(k, p.getInt(k, 0) + 1);
+        }
+        e.apply();
+        String text = "ردد معي " + list[i];
 
-        PendingIntent pi = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class),
+        PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent done = PendingIntent.getBroadcast(c, 1,
+                new Intent(c, DoneReceiver.class).putExtra("count", count),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+
         Notification n = new NotificationCompat.Builder(c, CH_MSG)
                 .setSmallIcon(R.drawable.ic_stat_zikr)
                 .setContentTitle("ذكّرني")
@@ -85,7 +142,8 @@ public class ZikrService extends Service {
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
                 .setSound(soundUri(c))
                 .setAutoCancel(true)
-                .setContentIntent(pi)
+                .setContentIntent(open)
+                .addAction(0, "تم ✔", done)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setTimeoutAfter(9 * 60_000L)
